@@ -1,0 +1,302 @@
+<!DOCTYPE html>
+<html lang="es">
+
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>ArquiPlanos - Gestor de Fichas y Planos Técnicos</title>
+  <!-- SEO Tags -->
+  <meta name="description"
+    content="Gestione objetos técnicos en obras, tome fotos, registre medidas y exporte fichas técnicas profesionales en PDF con márgenes exactos.">
+  <meta name="keywords" content="arquitectura, planos, medidas, CRUD, generador pdf, cámara, obra">
+  <!-- Fonts & Icons -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link
+    href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&family=Outfit:wght@400;500;600;700;800&display=swap"
+    rel="stylesheet">
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+  <!-- App Stylesheet -->
+  <link rel="stylesheet" href="style.css">
+  <!-- jsPDF Library -->
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+</head>
+
+<body>
+  <div class="app-container">
+    <!-- Header -->
+    <header class="app-header">
+      <div class="logo-area">
+        <div class="logo-icon">
+          <i class="fa-solid fa-compass-drafting"></i>
+        </div>
+        <div class="logo-text">
+          <h1>Arqui<span>Planos</span></h1>
+          <p>Sistema Profesional de Fichas de Medición</p>
+        </div>
+      </div>
+      <div class="header-badge">
+        <i class="fa-solid fa-database"></i>
+        <span id="saved-counter">0 Objetos Guardados</span>
+      </div>
+    </header>
+
+    <!-- Main Content Grid -->
+    <main class="app-grid">
+      <!-- Left Column: Single Photo Area -->
+      <section class="card card-photo">
+        <div class="card-header flex-header">
+          <div>
+            <h2 class="card-title"><i class="fa-solid fa-image"></i> Foto del Objeto</h2>
+            <p class="card-subtitle">Sube una foto del objeto (una por registro)</p>
+          </div>
+        </div>
+        <input type="file" id="photo-input" accept="image/*" class="hidden-input">
+
+        <div class="photo-workspace-container">
+          <!-- Drop & Upload Zone -->
+          <div id="upload-zone" class="upload-zone">
+            <div class="upload-icon">
+              <i class="fa-solid fa-cloud-arrow-up"></i>
+            </div>
+            <h3>Sube la foto del objeto</h3>
+            <p>Arrastra una imagen o selecciona desde tu dispositivo</p>
+            <div class="upload-buttons">
+              <button type="button" id="btn-select-photo" class="btn btn-primary">
+                <i class="fa-solid fa-image"></i> Seleccionar Foto
+              </button>
+              <button type="button" id="btn-open-camera" class="btn btn-secondary">
+                <i class="fa-solid fa-camera"></i> Usar Cámara
+              </button>
+            </div>
+          </div>
+
+          <!-- Camera Capture Zone -->
+          <div id="camera-zone" class="camera-zone hidden">
+            <video id="camera-video" autoplay playsinline class="camera-video"></video>
+            <div class="camera-controls">
+              <button type="button" id="btn-capture-photo" class="btn btn-primary">
+                <i class="fa-solid fa-circle-dot"></i> Capturar Foto
+              </button>
+              <button type="button" id="btn-close-camera" class="btn btn-secondary">
+                <i class="fa-solid fa-xmark"></i> Cancelar
+              </button>
+            </div>
+          </div>
+          <canvas id="camera-canvas" class="hidden"></canvas>
+
+          <!-- Single Photo Preview -->
+          <div id="photo-preview-container" class="photo-preview-container hidden">
+            <div class="photo-preview-card">
+              <div class="photo-preview-wrapper">
+                <img id="photo-preview-img" alt="Foto del objeto">
+              </div>
+              <div class="photo-preview-actions">
+                <button type="button" class="btn-overlay-action btn-view" id="btn-view-photo" title="Ver ampliada">
+                  <i class="fa-solid fa-expand"></i>
+                </button>
+                <button type="button" class="btn-overlay-action btn-rotate" id="btn-rotate-photo" title="Rotar 90°">
+                  <i class="fa-solid fa-rotate"></i>
+                </button>
+                <button type="button" class="btn-overlay-action btn-replace" id="btn-replace-photo"
+                  title="Cambiar foto">
+                  <i class="fa-solid fa-pen"></i>
+                </button>
+                <button type="button" class="btn-overlay-action btn-overlay-danger btn-delete" id="btn-delete-photo"
+                  title="Eliminar foto">
+                  <i class="fa-solid fa-trash"></i>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- Right Column: Details & Measurements Form -->
+      <section class="card card-details">
+        <div class="card-header flex-header">
+          <div>
+            <h2 class="card-title" id="form-mode-title"><i class="fa-solid fa-sliders"></i> Datos del Objeto</h2>
+            <p class="card-subtitle" id="form-mode-subtitle">Registra las dimensiones y especificaciones</p>
+          </div>
+          <div id="edit-indicator-badge" class="edit-badge hidden">
+            <span>Editando</span>
+          </div>
+        </div>
+
+        <form id="measurement-form" class="form-container" onsubmit="return false;">
+          <!-- Item Title -->
+          <div class="form-group">
+            <label for="object-title">Título del Objeto <span class="required">*</span></label>
+            <div class="input-with-icon">
+              <i class="fa-solid fa-tag input-icon"></i>
+              <input type="text" id="object-title" placeholder="Ej: Reja Principal, Portón de Garaje" required
+                autocomplete="off">
+            </div>
+          </div>
+
+          <!-- Custom Select (Measurement Unit) -->
+          <div class="form-group">
+            <label>Tipo de Medida <span class="required">*</span></label>
+            <select id="measurement-unit" class="hidden-select" name="unit">
+              <option value="m" selected>Metros (m)</option>
+              <option value="cm">Centímetros (cm)</option>
+              <option value="m2">Metros Cuadrados (m²)</option>
+            </select>
+
+            <div class="custom-select-container" id="custom-select-container">
+              <div class="custom-select-trigger" id="custom-select-trigger" tabindex="0">
+                <span class="selected-value-wrapper">
+                  <i class="fa-solid fa-ruler-horizontal select-option-icon"></i>
+                  <span class="selected-text">Metros (m)</span>
+                </span>
+                <i class="fa-solid fa-chevron-down arrow-icon"></i>
+              </div>
+              <div class="custom-options-list" id="custom-options-list">
+                <div class="custom-option selected" data-value="m">
+                  <i class="fa-solid fa-ruler-horizontal option-icon"></i>
+                  <div class="option-details">
+                    <span class="option-label">Metros</span>
+                    <span class="option-description">Estructuras de gran tamaño</span>
+                  </div>
+                  <span class="unit-badge">m</span>
+                </div>
+                <div class="custom-option" data-value="cm">
+                  <i class="fa-solid fa-ruler option-icon"></i>
+                  <div class="option-details">
+                    <span class="option-label">Centímetros</span>
+                    <span class="option-description">Detalles pequeños y perfiles</span>
+                  </div>
+                  <span class="unit-badge">cm</span>
+                </div>
+                <div class="custom-option" data-value="m2">
+                  <i class="fa-solid fa-border-all option-icon"></i>
+                  <div class="option-details">
+                    <span class="option-label">Metros Cuadrados</span>
+                    <span class="option-description">Cálculos de superficie directos</span>
+                  </div>
+                  <span class="unit-badge">m²</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <!-- Dynamic Measurement Inputs Container -->
+          <div class="measurements-grid" id="measurements-grid">
+            <!-- Largo (Length) Input -->
+            <div class="form-group" id="group-largo">
+              <label for="input-largo" id="label-largo">Largo <span class="unit-label">(m)</span> <span class="muted">(opcional)</span></label>
+              <div class="input-with-icon">
+                <i class="fa-solid fa-arrows-left-right input-icon"></i>
+                <input type="number" step="any" id="input-largo" placeholder="Opcional" min="0">
+              </div>
+            </div>
+
+            <!-- Ancho (Width) Input -->
+            <div class="form-group" id="group-ancho">
+              <label for="input-ancho" id="label-ancho">Ancho <span class="unit-label">(m)</span> <span class="muted">(opcional)</span></label>
+              <div class="input-with-icon">
+                <i class="fa-solid fa-arrows-up-down input-icon"></i>
+                <input type="number" step="any" id="input-ancho" placeholder="Opcional" min="0">
+              </div>
+            </div>
+
+            <!-- Altura (Height) Input -->
+            <div class="form-group" id="group-alto">
+              <label for="input-alto" id="label-alto">Altura <span class="unit-label">(m)</span> <span class="muted">(opcional)</span></label>
+              <div class="input-with-icon">
+                <i class="fa-solid fa-layer-group input-icon"></i>
+                <input type="number" step="any" id="input-alto" placeholder="Opcional" min="0">
+              </div>
+            </div>
+
+            <!-- Calculated Summary Box -->
+            <div class="form-group full-width-field" id="group-calculated">
+              <div class="calculated-box">
+                <div class="calc-title">Resultado Estimado:</div>
+                <div class="calc-val" id="calculated-value">-</div>
+              </div>
+            </div>
+          </div>
+          <!-- Action Buttons -->
+          <div class="form-actions-row">
+            <button type="button" id="btn-new-object" class="btn btn-secondary">
+              <i class="fa-solid fa-arrow-rotate-left"></i> Limpiar / Nuevo
+            </button>
+            <button type="submit" id="btn-save-object" class="btn btn-primary btn-glow">
+              <i class="fa-solid fa-floppy-disk"></i> Guardar Objeto
+            </button>
+          </div>
+        </form>
+      </section>
+    </main>
+
+    <!-- Bottom Section: Saved Objects List -->
+    <section class="card saved-objects-card" id="saved-objects-section">
+      <div class="card-header flex-header">
+        <div>
+          <h2 class="card-title"><i class="fa-solid fa-folder-open"></i> Colección de Objetos Guardados</h2>
+          <p class="card-subtitle">Administra los objetos registrados y exporta toda la colección en un solo reporte</p>
+        </div>
+        <button type="button" id="btn-export-all-pdf" class="btn btn-primary btn-glow btn-export-all">
+          <i class="fa-solid fa-file-pdf"></i> Exportar Todo a PDF
+        </button>
+      </div>
+
+      <div class="table-container">
+        <table class="objects-table" id="objects-table">
+          <thead>
+            <tr>
+              <th>Título del Objeto</th>
+              <th>Dimensiones / Área</th>
+              <th>Foto</th>
+              <th class="actions-header">Acciones</th>
+            </tr>
+          </thead>
+          <tbody id="objects-table-body">
+            <!-- Dynamically populated via JS -->
+            <tr class="empty-row-placeholder">
+              <td colspan="4" class="text-center text-muted">
+                <i class="fa-solid fa-folder-closed placeholder-icon"></i>
+                <p>No hay objetos guardados. Registra tu primer objeto arriba.</p>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <!-- Pagination Controls -->
+      <div class="pagination-controls" id="pagination-controls">
+        <button type="button" id="btn-prev-page" class="btn btn-secondary btn-pagination" disabled>
+          <i class="fa-solid fa-chevron-left"></i> Anterior
+        </button>
+        <div class="pagination-info">
+          <span id="pagination-text">Página 1 de 1</span>
+        </div>
+        <button type="button" id="btn-next-page" class="btn btn-secondary btn-pagination">
+          Siguiente <i class="fa-solid fa-chevron-right"></i>
+        </button>
+      </div>
+    </section>
+
+    <!-- Footer -->
+    <footer class="app-footer">
+      <p>&copy; 2026 ArquiPlanos. Diseñado para control y especificación técnica de objetos.</p>
+    </footer>
+  </div>
+
+  <!-- Lightbox Modal for Photo Viewing -->
+  <div id="lightbox-modal" class="lightbox-modal">
+    <span class="lightbox-close" id="lightbox-close">&times;</span>
+    <div class="lightbox-content-wrapper">
+      <img class="lightbox-content" id="lightbox-img" alt="Foto ampliada">
+    </div>
+  </div>
+
+  <!-- Toast Notification System -->
+  <div class="toast-container" id="toast-container"></div>
+
+  <!-- App Script -->
+  <script src="app.js"></script>
+</body>
+
+</html>
